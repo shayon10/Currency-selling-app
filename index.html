@@ -1,0 +1,1060 @@
+import React, { useState, useEffect, createContext, useContext } from 'react';
+
+// Lucide React for icons
+import { ArrowLeftRight, PiggyBank, User, HandCoins, BarChart, Plus, Trash2, KeyRound, LayoutDashboard, Settings, Edit, Download } from 'lucide-react';
+
+// =============================================================================
+// Constants for localStorage keys
+// =============================================================================
+const LOCAL_STORAGE_KEYS = {
+  CURRENCIES: 'currencyExchange.currencies',
+  TRANSACTIONS: 'currencyExchange.transactions',
+  USERS: 'currencyExchange.users',
+  SHOP_SETTINGS: 'currencyExchange.shopSettings',
+};
+
+// =============================================================================
+// Helper Functions for localStorage management
+// =============================================================================
+const getFromLocalStorage = (key, defaultValue) => {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === null) {
+      return defaultValue;
+    }
+    return JSON.parse(value);
+  } catch (error) {
+    console.error(`Error reading from localStorage for key "${key}":`, error);
+    return defaultValue;
+  }
+};
+
+const saveToLocalStorage = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.error(`Error saving to localStorage for key "${key}":`, error);
+  }
+};
+
+const initializeLocalStorage = () => {
+  if (!localStorage.getItem(LOCAL_STORAGE_KEYS.USERS)) {
+    const defaultUsers = [
+      { id: 'admin', username: 'admin', password: 'admin', role: 'admin' },
+      { id: 'employee', username: 'employee', password: 'employee', role: 'employee' }
+    ];
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.USERS, defaultUsers);
+  }
+
+  if (!localStorage.getItem(LOCAL_STORAGE_KEYS.CURRENCIES)) {
+    const defaultCurrencies = [
+      { id: 'c1', code: 'USD', name: 'US Dollar', baseRate: 117.5, stock: 10000.0 },
+      { id: 'c2', code: 'EUR', name: 'Euro', baseRate: 128.0, stock: 5000.0 },
+      { id: 'c3', code: 'JPY', name: 'Japanese Yen', baseRate: 0.75, stock: 250000.0 }
+    ];
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.CURRENCIES, defaultCurrencies);
+  }
+  
+  if (!localStorage.getItem(LOCAL_STORAGE_KEYS.TRANSACTIONS)) {
+      const defaultTransactions = [];
+      saveToLocalStorage(LOCAL_STORAGE_KEYS.TRANSACTIONS, defaultTransactions);
+  }
+
+  if (!localStorage.getItem(LOCAL_STORAGE_KEYS.SHOP_SETTINGS)) {
+      const defaultSettings = {
+          shopName: 'Currency Exchange',
+          logoUrl: 'https://placehold.co/100x40/2563EB/ffffff?text=Logo'
+      };
+      saveToLocalStorage(LOCAL_STORAGE_KEYS.SHOP_SETTINGS, defaultSettings);
+  }
+};
+
+
+// =============================================================================
+// Context for Authentication and Data (AuthContext)
+// =============================================================================
+const AuthContext = createContext();
+
+// =============================================================================
+// Main Application Component (App)
+// =============================================================================
+const App = () => {
+  const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [currencies, setCurrencies] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [shopSettings, setShopSettings] = useState({});
+
+  useEffect(() => {
+    initializeLocalStorage();
+    setCurrencies(getFromLocalStorage(LOCAL_STORAGE_KEYS.CURRENCIES, []));
+    setTransactions(getFromLocalStorage(LOCAL_STORAGE_KEYS.TRANSACTIONS, []));
+    setUsers(getFromLocalStorage(LOCAL_STORAGE_KEYS.USERS, []));
+    setShopSettings(getFromLocalStorage(LOCAL_STORAGE_KEYS.SHOP_SETTINGS, {}));
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.CURRENCIES, currencies);
+  }, [currencies]);
+
+  useEffect(() => {
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.TRANSACTIONS, transactions);
+  }, [transactions]);
+  
+  useEffect(() => {
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.USERS, users);
+  }, [users]);
+
+  useEffect(() => {
+    saveToLocalStorage(LOCAL_STORAGE_KEYS.SHOP_SETTINGS, shopSettings);
+  }, [shopSettings]);
+
+  const handleLogin = (loginUser) => {
+    setUser(loginUser);
+    setRole(loginUser.role);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setRole(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gray-100">
+        <div className="text-xl text-gray-500">Loading application...</div>
+      </div>
+    );
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, role, currencies, transactions, users, shopSettings, setCurrencies, setTransactions, setUsers, setShopSettings, handleLogin, handleLogout }}>
+      <div className="bg-gray-100 min-h-screen flex flex-col font-sans">
+        <Header />
+        <main className="flex-1 p-6">
+          {!user ? (
+            <Login />
+          ) : role === 'admin' ? (
+            <AdminPanel />
+          ) : (
+            <EmployeePanel />
+          )}
+        </main>
+      </div>
+    </AuthContext.Provider>
+  );
+};
+
+// =============================================================================
+// Header Component
+// =============================================================================
+const Header = () => {
+  const { user, role, handleLogout, shopSettings } = useContext(AuthContext);
+
+  return (
+    <header className="bg-blue-600 text-white p-4 shadow-md flex justify-between items-center">
+      <div className="flex items-center gap-4">
+          {shopSettings.logoUrl && (
+            <img src={shopSettings.logoUrl} alt="Shop Logo" className="h-10 w-auto rounded-lg" />
+          )}
+          <h1 className="text-xl font-bold">{shopSettings.shopName || 'Currency Exchange'}</h1>
+      </div>
+      {user && (
+        <div className="flex items-center gap-4">
+          <span className="text-sm">Logged in as: <strong className="font-semibold">{user.username || 'Guest'} ({role})</strong></span>
+          <button
+            onClick={handleLogout}
+            className="bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-full text-sm transition duration-300"
+          >
+            Logout
+          </button>
+        </div>
+      )}
+    </header>
+  );
+};
+
+// =============================================================================
+// Login Component
+// =============================================================================
+const Login = () => {
+  const { users, handleLogin } = useContext(AuthContext);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    const foundUser = users.find(u => u.username === username && u.password === password);
+    if (foundUser) {
+      handleLogin(foundUser);
+    } else {
+      setError('Invalid username or password.');
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-center min-h-full">
+      <div className="w-full max-w-sm p-8 bg-white rounded-xl shadow-lg">
+        <h2 className="text-3xl font-bold text-center text-gray-800 mb-6">Login</h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-gray-700 text-sm font-medium mb-1" htmlFor="username">
+              Username</label>
+            <input
+              type="text"
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="admin or employee"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-gray-700 text-sm font-medium mb-1" htmlFor="password">
+              Password</label>
+            <input
+              type="password"
+              id="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="admin or employee"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              required
+            />
+          </div>
+          {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+          <button
+            type="submit"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 transform hover:scale-105"
+          >
+            Log In</button>
+        </form>
+        <p className="text-center text-gray-500 text-sm mt-4">
+          Note: Use 'admin'/'admin' or 'employee'/'employee' for this demo.</p>
+      </div>
+    </div>
+  );
+};
+
+// =============================================================================
+// Admin Panel Component
+// =============================================================================
+const AdminPanel = () => {
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'currency', 'users', 'transactions', 'settings'
+  const { user, currencies, transactions, users } = useContext(AuthContext);
+
+  // Helper to get initials
+  const getInitials = (name) => {
+    if (!name) return '??';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex justify-center border-b border-gray-300 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('dashboard')}
+          className={`py-3 px-6 text-lg font-medium transition-colors duration-200 ${activeTab === 'dashboard' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
+        >
+          Dashboard</button>
+        <button
+          onClick={() => setActiveTab('currency')}
+          className={`py-3 px-6 text-lg font-medium transition-colors duration-200 ${activeTab === 'currency' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
+        >
+          Currency Management</button>
+        <button
+          onClick={() => setActiveTab('users')}
+          className={`py-3 px-6 text-lg font-medium transition-colors duration-200 ${activeTab === 'users' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
+        >
+          User Management</button>
+        <button
+          onClick={() => setActiveTab('transactions')}
+          className={`py-3 px-6 text-lg font-medium transition-colors duration-200 ${activeTab === 'transactions' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
+        >
+          All Transactions</button>
+        <button
+          onClick={() => setActiveTab('settings')}
+          className={`py-3 px-6 text-lg font-medium transition-colors duration-200 ${activeTab === 'settings' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
+        >
+          Shop Settings</button>
+      </div>
+
+      <div className="p-4">
+        {activeTab === 'dashboard' && <DashboardPanel />}
+        {activeTab === 'currency' && <CurrencyManagementPanel />}
+        {activeTab === 'users' && <UserManagementPanel />}
+        {activeTab === 'transactions' && <AllTransactionsPanel getInitials={getInitials} />}
+        {activeTab === 'settings' && <ShopSettingsPanel />}
+      </div>
+    </div>
+  );
+};
+
+// =============================================================================
+// Admin Sub-Component: Dashboard Panel
+// =============================================================================
+const DashboardPanel = () => {
+  const { currencies, transactions } = useContext(AuthContext);
+  
+  const totalBuyValueBDT = transactions.reduce((acc, t) => acc + (t.type === 'Buy' ? t.quantity * t.exchangeRate : 0), 0);
+  const totalSellValueBDT = transactions.reduce((acc, t) => acc + (t.type === 'Sell' ? t.quantity * t.exchangeRate : 0), 0);
+
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="bg-white p-6 rounded-xl shadow-lg">
+          <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><LayoutDashboard /> Dashboard</h3>
+          <div className="space-y-4">
+            <div className="bg-blue-100 p-4 rounded-md">
+              <h4 className="text-lg font-semibold text-blue-800">Total Buy Value (BDT)</h4>
+              <p className="text-3xl font-bold text-blue-600 mt-1">{totalBuyValueBDT.toFixed(2)}</p>
+            </div>
+            <div className="bg-red-100 p-4 rounded-md">
+              <h4 className="text-lg font-semibold text-red-800">Total Sell Value (BDT)</h4>
+              <p className="text-3xl font-bold text-red-600 mt-1">{totalSellValueBDT.toFixed(2)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-xl shadow-lg">
+          <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><PiggyBank /> All Currency Stock</h3>
+          <ul className="mt-4 space-y-2">
+            {currencies.map(currency => (
+              <li key={currency.id} className="bg-gray-100 p-3 rounded-md flex justify-between items-center">
+                <span className="font-medium">{currency.code} - {currency.name}</span>
+                <span className="text-sm text-gray-600">Stock: **{currency.stock.toFixed(2)}**</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// =============================================================================
+// Admin Sub-Component: Currency Management
+// =============================================================================
+const CurrencyManagementPanel = () => {
+  const { currencies, setCurrencies } = useContext(AuthContext);
+  const [newCurrencyCode, setNewCurrencyCode] = useState('');
+  const [newCurrencyName, setNewCurrencyName] = useState('');
+  const [newCurrencyRate, setNewCurrencyRate] = useState('');
+  const [newCurrencyStock, setNewCurrencyStock] = useState('');
+  const [message, setMessage] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [currencyToDelete, setCurrencyToDelete] = useState(null);
+  const [currencyToEdit, setCurrencyToEdit] = useState(null);
+  const [editFormState, setEditFormState] = useState({ name: '', baseRate: '', stock: '' });
+
+  const openDeleteModal = (currency) => {
+    setCurrencyToDelete(currency);
+    setShowDeleteModal(true);
+  };
+
+  const closeDeleteModal = () => {
+    setCurrencyToDelete(null);
+    setShowDeleteModal(false);
+  };
+
+  const handleDeleteCurrency = () => {
+    if (!currencyToDelete) return;
+    const updatedCurrencies = currencies.filter(c => c.id !== currencyToDelete.id);
+    setCurrencies(updatedCurrencies);
+    setMessage(`Currency "${currencyToDelete.code}" deleted successfully!`);
+    closeDeleteModal();
+  };
+  
+  const openEditModal = (currency) => {
+      setCurrencyToEdit(currency);
+      setEditFormState({ name: currency.name, baseRate: currency.baseRate, stock: currency.stock });
+      setShowEditModal(true);
+  };
+  
+  const closeEditModal = () => {
+      setCurrencyToEdit(null);
+      setEditFormState({ name: '', baseRate: '', stock: '' });
+      setShowEditModal(false);
+  };
+  
+  const handleEditChange = (e) => {
+      const { name, value } = e.target;
+      setEditFormState(prevState => ({ ...prevState, [name]: value }));
+  };
+  
+  const handleUpdateCurrency = () => {
+      if (!currencyToEdit || !editFormState.name || !editFormState.baseRate || editFormState.stock === '') {
+          setMessage('Please fill all fields.');
+          return;
+      }
+      
+      const updatedCurrencies = currencies.map(c => {
+          if (c.id === currencyToEdit.id) {
+              return { 
+                  ...c, 
+                  name: editFormState.name,
+                  baseRate: parseFloat(editFormState.baseRate),
+                  stock: parseFloat(editFormState.stock)
+              };
+          }
+          return c;
+      });
+      setCurrencies(updatedCurrencies);
+      setMessage(`Currency "${currencyToEdit.code}" updated successfully!`);
+      closeEditModal();
+  };
+
+  const handleAddCurrency = (e) => {
+    e.preventDefault();
+    if (!newCurrencyCode || !newCurrencyName || !newCurrencyRate || !newCurrencyStock) {
+      setMessage("Please fill all fields.");
+      return;
+    }
+    if (currencies.some(c => c.code.toUpperCase() === newCurrencyCode.toUpperCase())) {
+      setMessage("Currency with this code already exists.");
+      return;
+    }
+
+    const newCurrency = {
+      id: crypto.randomUUID(),
+      code: newCurrencyCode.toUpperCase(),
+      name: newCurrencyName,
+      baseRate: parseFloat(newCurrencyRate),
+      stock: parseFloat(newCurrencyStock),
+    };
+
+    setCurrencies([...currencies, newCurrency]);
+    setMessage(`Currency "${newCurrency.code}" added successfully!`);
+    setNewCurrencyCode('');
+    setNewCurrencyName('');
+    setNewCurrencyRate('');
+    setNewCurrencyStock('');
+  };
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><PiggyBank /> Currency Management</h3>
+        <form onSubmit={handleAddCurrency} className="space-y-4">
+          <h4 className="font-semibold text-lg">Add New Currency</h4>
+          <div>
+            <label htmlFor="currencyCode" className="block text-sm font-medium text-gray-700">Currency Code</label>
+            <input type="text" id="currencyCode" value={newCurrencyCode} onChange={(e) => setNewCurrencyCode(e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required />
+          </div>
+          <div>
+            <label htmlFor="currencyName" className="block text-sm font-medium text-gray-700">Currency Name</label>
+            <input type="text" id="currencyName" value={newCurrencyName} onChange={(e) => setNewCurrencyName(e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required />
+          </div>
+          <div>
+            <label htmlFor="baseRate" className="block text-sm font-medium text-gray-700">Base Rate (BDT)</label>
+            <input type="number" id="baseRate" step="0.0001" value={newCurrencyRate} onChange={(e) => setNewCurrencyRate(e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required />
+          </div>
+          <div>
+            <label htmlFor="initialStock" className="block text-sm font-medium text-gray-700">Initial Stock</label>
+            <input type="number" id="initialStock" step="0.01" value={newCurrencyStock} onChange={(e) => setNewCurrencyStock(e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required />
+          </div>
+          {message && <p className={`text-sm ${message.includes('success') ? 'text-green-500' : 'text-red-500'}`}>{message}</p>}
+          <button type="submit" className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center justify-center gap-2">
+            <Plus size={18} /> Add Currency</button>
+        </form>
+      </div>
+
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h4 className="font-semibold text-lg">Current Currencies & Stock</h4>
+        <ul className="mt-2 space-y-2">
+          {currencies.map(currency => (
+            <li key={currency.id} className="bg-gray-100 p-3 rounded-md flex justify-between items-center">
+              <span className="font-medium">{currency.code} - {currency.name}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">Stock: {currency.stock.toFixed(2)}</span>
+                <span className="text-sm text-gray-600">Rate: {currency.baseRate}</span>
+                <button onClick={() => openEditModal(currency)} className="text-blue-500 hover:text-blue-700 transition duration-300 p-1 rounded-full hover:bg-gray-200">
+                  <Edit size={18} />
+                </button>
+                <button onClick={() => openDeleteModal(currency)} className="text-red-500 hover:text-red-700 transition duration-300 p-1 rounded-full hover:bg-gray-200">
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 h-full w-full flex items-center justify-center">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+            <h3 className="text-lg font-bold mb-4">Delete Currency</h3>
+            <p className="text-gray-700">Are you sure you want to delete the currency **{currencyToDelete.code}**?</p>
+            <div className="flex justify-end gap-4 mt-6">
+              <button onClick={closeDeleteModal} className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300">
+                Cancel</button>
+              <button onClick={handleDeleteCurrency} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">
+                Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {showEditModal && (
+          <div className="fixed inset-0 bg-gray-600 bg-opacity-50 h-full w-full flex items-center justify-center">
+              <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+                  <h3 className="text-lg font-bold mb-4">Edit Currency: {currencyToEdit.code}</h3>
+                  <form onSubmit={(e) => { e.preventDefault(); handleUpdateCurrency(); }} className="space-y-4">
+                    <div>
+                        <label htmlFor="editName" className="block text-sm font-medium text-gray-700">Currency Name</label>
+                        <input
+                            type="text"
+                            id="editName"
+                            name="name"
+                            value={editFormState.name}
+                            onChange={handleEditChange}
+                            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="editBaseRate" className="block text-sm font-medium text-gray-700">Base Rate (BDT)</label>
+                        <input
+                            type="number"
+                            id="editBaseRate"
+                            name="baseRate"
+                            step="0.0001"
+                            value={editFormState.baseRate}
+                            onChange={handleEditChange}
+                            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="editStock" className="block text-sm font-medium text-gray-700">Stock</label>
+                        <input
+                            type="number"
+                            id="editStock"
+                            name="stock"
+                            step="0.01"
+                            value={editFormState.stock}
+                            onChange={handleEditChange}
+                            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                            required
+                        />
+                    </div>
+                    <div className="flex justify-end gap-4 mt-6">
+                        <button type="button" onClick={closeEditModal} className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300">
+                            Cancel</button>
+                        <button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-md hover:bg-blue-600">
+                            Save Changes</button>
+                    </div>
+                  </form>
+              </div>
+          </div>
+      )}
+    </div>
+  );
+};
+
+// =============================================================================
+// Admin Sub-Component: User Management
+// =============================================================================
+const UserManagementPanel = () => {
+  const { users, setUsers } = useContext(AuthContext);
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [userToDelete, setUserToDelete] = useState(null);
+
+  const openDeleteModal = (user) => {
+    setUserToDelete(user);
+    setShowDeleteModal(true);
+  };
+
+  const closeDeleteModal = () => {
+    setUserToDelete(null);
+    setShowDeleteModal(false);
+  };
+
+  const handleDeleteUser = () => {
+    if (!userToDelete) return;
+    const updatedUsers = users.filter(u => u.id !== userToDelete.id);
+    setUsers(updatedUsers);
+    setMessage(`User "${userToDelete.username}" deleted successfully!`);
+    closeDeleteModal();
+  };
+
+  const handleAddUser = (e) => {
+    e.preventDefault();
+    if (!newUsername || !newPassword) {
+      setMessage('Please provide a username and password.');
+      return;
+    }
+    if (newUsername.length > 6) {
+      setMessage('Username cannot be more than 6 characters.');
+      return;
+    }
+    if (users.some(u => u.username === newUsername)) {
+      setMessage('User with this username already exists.');
+      return;
+    }
+
+    const newUser = {
+      id: crypto.randomUUID(),
+      username: newUsername,
+      password: newPassword,
+      role: 'employee',
+    };
+    setUsers([...users, newUser]);
+    setMessage(`Employee "${newUsername}" created successfully!`);
+    setNewUsername('');
+    setNewPassword('');
+  };
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><User /> User Management</h3>
+        <form onSubmit={handleAddUser} className="space-y-4">
+          <h4 className="font-semibold text-lg">Create New Employee</h4>
+          <div>
+            <label htmlFor="newUsername" className="block text-sm font-medium text-gray-700">Employee Initials / Username</label>
+            <input 
+              type="text" 
+              id="newUsername" 
+              value={newUsername} 
+              onChange={(e) => setNewUsername(e.target.value)} 
+              maxLength="6"
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" 
+              required 
+            />
+          </div>
+          <div>
+            <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">Temporary Password</label>
+            <input type="password" id="newPassword" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required />
+          </div>
+          {message && <p className={`text-sm ${message.includes('success') ? 'text-green-500' : 'text-red-500'}`}>{message}</p>}
+          <button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center justify-center gap-2">
+            <Plus size={18} /> Create Employee</button>
+        </form>
+      </div>
+
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h4 className="font-semibold text-lg">Existing Employees</h4>
+        <ul className="mt-2 space-y-2">
+          {users.filter(u => u.role === 'employee').map(user => (
+            <li key={user.id} className="bg-gray-100 p-3 rounded-md flex justify-between items-center">
+              <span className="font-medium">{user.username}</span>
+              <button onClick={() => openDeleteModal(user)} className="text-red-500 hover:text-red-700 transition duration-300 p-1 rounded-full hover:bg-gray-200">
+                <Trash2 size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 h-full w-full flex items-center justify-center">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+            <h3 className="text-lg font-bold mb-4">Delete Employee</h3>
+            <p className="text-gray-700">Are you sure you want to delete the employee **{userToDelete.username}**?</p>
+            <div className="flex justify-end gap-4 mt-6">
+              <button onClick={closeDeleteModal} className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300">
+                Cancel</button>
+              <button onClick={handleDeleteUser} className="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600">
+                Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// =============================================================================
+// Admin Sub-Component: All Transactions Panel
+// =============================================================================
+const AllTransactionsPanel = ({ getInitials }) => {
+  const { transactions, currencies } = useContext(AuthContext);
+
+  const calculateProfit = (transaction) => {
+    const currency = currencies.find(c => c.code === transaction.currency);
+    if (!currency) return 'N/A';
+    
+    if (transaction.type === 'Sell') {
+      return (transaction.exchangeRate - currency.baseRate) * transaction.quantity;
+    } else { // Buy
+      return (currency.baseRate - transaction.exchangeRate) * transaction.quantity;
+    }
+  };
+
+  const handleDownload = () => {
+    const header = ['Type', 'Employee', 'Currency', 'Quantity', 'Base Rate (BDT)', 'Exchange Rate (BDT)', 'Profit/Loss (BDT)'];
+    const rows = transactions.map(t => {
+      const profit = calculateProfit(t);
+      const currency = currencies.find(c => c.code === t.currency);
+      const baseRate = currency ? currency.baseRate.toFixed(2) : 'N/A';
+      return [
+        t.type,
+        getInitials(t.employeeName),
+        t.currency,
+        t.quantity,
+        baseRate,
+        t.exchangeRate,
+        profit !== 'N/A' ? profit.toFixed(2) : profit,
+      ];
+    });
+
+    const csvContent = [
+      header.join(','),
+      ...rows.map(e => e.join(',')),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'transactions.csv');
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  const handleDownloadJSON = () => {
+    const data = {
+      transactions: transactions.map(t => ({
+        ...t,
+        employeeInitials: getInitials(t.employeeName),
+        profit: calculateProfit(t)
+      }))
+    };
+    const jsonContent = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonContent], { type: 'application/json' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'transactions.json');
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+
+  return (
+    <div className="bg-white p-6 rounded-xl shadow-lg">
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><BarChart /> All Transactions</h3>
+        <div className="flex gap-2">
+            <button
+                onClick={handleDownload}
+                className="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center gap-2"
+            >
+                <Download size={18} /> Download CSV
+            </button>
+            <button
+                onClick={handleDownloadJSON}
+                className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center gap-2"
+            >
+                <Download size={18} /> Download JSON
+            </button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full bg-white rounded-md shadow-sm">
+          <thead>
+            <tr className="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+              <th className="py-3 px-6 text-left">Type</th>
+              <th className="py-3 px-6 text-left">Employee</th>
+              <th className="py-3 px-6 text-left">Currency</th>
+              <th className="py-3 px-6 text-left">Quantity</th>
+              <th className="py-3 px-6 text-left">Base Rate (BDT)</th>
+              <th className="py-3 px-6 text-left">Rate</th>
+              <th className="py-3 px-6 text-left">Profit/Loss (BDT)</th>
+            </tr>
+          </thead>
+          <tbody className="text-gray-600 text-sm font-light">
+            {transactions.map(transaction => (
+              <tr key={transaction.id} className="border-b border-gray-200 hover:bg-gray-100">
+                <td className="py-3 px-6 text-left whitespace-nowrap font-medium">
+                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${transaction.type === 'Buy' ? 'bg-green-200 text-green-600' : 'bg-red-200 text-red-600'}`}>
+                    {transaction.type}
+                  </span>
+                </td>
+                <td className="py-3 px-6 text-left">{getInitials(transaction.employeeName)}</td>
+                <td className="py-3 px-6 text-left">{transaction.currency}</td>
+                <td className="py-3 px-6 text-left">{transaction.quantity}</td>
+                <td className="py-3 px-6 text-left">
+                  {(() => {
+                    const currency = currencies.find(c => c.code === transaction.currency);
+                    return currency ? currency.baseRate.toFixed(2) : 'N/A';
+                  })()}
+                </td>
+                <td className="py-3 px-6 text-left">{transaction.exchangeRate}</td>
+                <td className={`py-3 px-6 text-left font-bold ${calculateProfit(transaction) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {calculateProfit(transaction) !== 'N/A' ? calculateProfit(transaction).toFixed(2) : 'N/A'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+
+// =============================================================================
+// Admin Sub-Component: Shop Settings Panel
+// =============================================================================
+const ShopSettingsPanel = () => {
+    const { shopSettings, setShopSettings } = useContext(AuthContext);
+    const [shopName, setShopName] = useState(shopSettings.shopName || '');
+    const [logoUrl, setLogoUrl] = useState(shopSettings.logoUrl || '');
+    const [message, setMessage] = useState('');
+
+    const handleSaveSettings = (e) => {
+        e.preventDefault();
+        setShopSettings({ shopName, logoUrl });
+        setMessage('Shop settings saved successfully!');
+    };
+
+    return (
+        <div className="bg-white p-6 rounded-xl shadow-lg">
+            <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><Settings /> Shop Settings</h3>
+            <form onSubmit={handleSaveSettings} className="space-y-4">
+                <div>
+                    <label htmlFor="shopName" className="block text-sm font-medium text-gray-700">Shop Name</label>
+                    <input
+                        type="text"
+                        id="shopName"
+                        value={shopName}
+                        onChange={(e) => setShopName(e.target.value)}
+                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="e.g., Global Currency Exchange"
+                    />
+                </div>
+                <div>
+                    <label htmlFor="logoUrl" className="block text-sm font-medium text-gray-700">Logo URL</label>
+                    <input
+                        type="text"
+                        id="logoUrl"
+                        value={logoUrl}
+                        onChange={(e) => setLogoUrl(e.target.value)}
+                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="e.g., https://example.com/logo.png"
+                    />
+                </div>
+                {message && <p className="text-sm text-green-500">{message}</p>}
+                <button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center justify-center gap-2">
+                    <Settings size={18} /> Save Settings</button>
+            </form>
+        </div>
+    );
+};
+
+
+// =============================================================================
+// Employee Panel Component
+// =============================================================================
+const EmployeePanel = () => {
+  const { user, currencies, transactions, setCurrencies, setTransactions } = useContext(AuthContext);
+  const [transactionType, setTransactionType] = useState('Sell');
+  const [selectedCurrency, setSelectedCurrency] = useState(null);
+  const [quantity, setQuantity] = useState('');
+  const [exchangeRate, setExchangeRate] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [message, setMessage] = useState('');
+
+  const employeeTransactions = transactions.filter(t => t.employeeId === user.id);
+
+  // Helper to get initials
+  const getInitials = (name) => {
+    if (!name) return '??';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
+  
+  const handleCurrencyChange = (e) => {
+    const currencyCode = e.target.value;
+    const currencyObject = currencies.find(c => c.code === currencyCode);
+    setSelectedCurrency(currencyObject);
+  };
+
+  const handleTransaction = (e) => {
+    e.preventDefault();
+    if (!selectedCurrency || !quantity || !exchangeRate) {
+      setMessage('Please fill all fields.');
+      return;
+    }
+
+    const transactionQuantity = parseFloat(quantity);
+    if (transactionType === 'Sell' && selectedCurrency.stock < transactionQuantity) {
+      setMessage('Error: Not enough stock to complete this transaction.');
+      return;
+    }
+
+    // Update currencies stock
+    const updatedCurrencies = currencies.map(c => {
+      if (c.id === selectedCurrency.id) {
+        return {
+          ...c,
+          stock: transactionType === 'Buy'
+            ? c.stock + transactionQuantity
+            : c.stock - transactionQuantity
+        };
+      }
+      return c;
+    });
+
+    // Create a new transaction object
+    const newTransaction = {
+      id: crypto.randomUUID(),
+      type: transactionType,
+      currency: selectedCurrency.code,
+      quantity: transactionQuantity,
+      exchangeRate: parseFloat(exchangeRate),
+      customerName: customerName || 'N/A',
+      employeeId: user.id,
+      employeeName: user.username,
+    };
+    
+    setCurrencies(updatedCurrencies);
+    setTransactions([...transactions, newTransaction]);
+    
+    setMessage(`Successfully recorded a ${transactionType.toLowerCase()} transaction.`);
+    setQuantity('');
+    setExchangeRate('');
+    setCustomerName('');
+  };
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      {/* Transaction Form Card */}
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><HandCoins /> Perform Transaction</h3>
+        <form onSubmit={handleTransaction} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Transaction Type</label>
+            <div className="flex gap-4 mt-1">
+              <button
+                type="button"
+                onClick={() => setTransactionType('Sell')}
+                className={`flex-1 py-2 px-4 rounded-md transition duration-300 ${transactionType === 'Sell' ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+              >
+                Sell</button>
+              <button
+                type="button"
+                onClick={() => setTransactionType('Buy')}
+                className={`flex-1 py-2 px-4 rounded-md transition duration-300 ${transactionType === 'Buy' ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+              >
+                Buy</button>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="currency" className="block text-sm font-medium text-gray-700">Currency</label>
+            <select
+              id="currency"
+              value={selectedCurrency ? selectedCurrency.code : ''}
+              onChange={handleCurrencyChange}
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+              required
+            >
+              <option value="">Select a currency</option>
+              {currencies.map(c => (
+                <option key={c.id} value={c.code}>{c.code} ({c.name}) - Stock: {c.stock.toFixed(2)}</option>
+              ))}
+            </select>
+            {selectedCurrency && (
+              <p className="mt-2 text-sm text-gray-500">Base Rate: **{selectedCurrency.baseRate}** BDT</p>
+            )}
+          </div>
+          <div>
+            <label htmlFor="quantity" className="block text-sm font-medium text-gray-700">Quantity of Foreign Currency</label>
+            <input
+              type="number"
+              id="quantity"
+              step="0.01"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="exchangeRate" className="block text-sm font-medium text-gray-700">Exchange Rate (BDT)</label>
+            <input
+              type="number"
+              id="exchangeRate"
+              step="0.0001"
+              value={exchangeRate}
+              onChange={(e) => setExchangeRate(e.target.value)}
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="customerName" className="block text-sm font-medium text-gray-700">Customer Name (Optional)</label>
+            <input
+              type="text"
+              id="customerName"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+          {message && <p className={`text-sm ${message.includes('Success') ? 'text-green-500' : 'text-red-500'}`}>{message}</p>}
+          <button
+            type="submit"
+            className={`w-full font-bold py-2 px-4 rounded-md transition duration-300 transform hover:scale-105 flex items-center justify-center gap-2 ${transactionType === 'Sell' ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'} text-white`}
+          >
+            <HandCoins size={18} /> Record {transactionType}</button>
+        </form>
+      </div>
+
+      {/* Transaction History Card */}
+      <div className="bg-white p-6 rounded-xl shadow-lg">
+        <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-4"><User /> Your Transactions</h3>
+        <p className="text-gray-500 mb-4">You are logged in as: <span className="font-mono bg-gray-100 p-1 rounded text-sm text-red-500">{user.username}</span></p>
+        <div className="overflow-x-auto">
+          <table className="min-w-full bg-white rounded-md shadow-sm">
+            <thead>
+              <tr className="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+                <th className="py-3 px-6 text-left">Type</th>
+                <th className="py-3 px-6 text-left">Currency</th>
+                <th className="py-3 px-6 text-left">Quantity</th>
+                <th className="py-3 px-6 text-left">Rate</th>
+                <th className="py-3 px-6 text-left">Customer</th>
+              </tr>
+            </thead>
+            <tbody className="text-gray-600 text-sm font-light">
+              {employeeTransactions.map(t => (
+                <tr key={t.id} className="border-b border-gray-200 hover:bg-gray-100">
+                  <td className="py-3 px-6 text-left font-medium">
+                    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${t.type === 'Buy' ? 'bg-green-200 text-green-600' : 'bg-red-200 text-red-600'}`}>
+                      {t.type}
+                    </span>
+                  </td>
+                  <td className="py-3 px-6 text-left">{t.currency}</td>
+                  <td className="py-3 px-6 text-left">{t.quantity}</td>
+                  <td className="py-3 px-6 text-left">{t.exchangeRate}</td>
+                  <td className="py-3 px-6 text-left">{t.customerName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
